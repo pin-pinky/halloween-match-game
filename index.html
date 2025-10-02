@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎃 萬聖節英文配對遊戲 👻</title>
+
+    <style>
+        /* 萬聖節風格 CSS */
+
+        /* 全域設定 */
+        body {
+            background-color: #000; /* 全黑背景 */
+            color: #FF6600; /* 橘色文字 */
+            font-family: 'Comic Sans MS', cursive, sans-serif; /* 選擇一個有趣的字體 */
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+            /* 讓背景更豐富 (可選：加入萬聖節圖案) */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23000"/><path d="M50 0 L100 50 L50 100 L0 50 Z" fill="%231a1a1a" opacity="0.3"/></svg>');
+            background-size: 50px 50px;
+        }
+
+        #game-container {
+            max-width: 800px;
+            margin: 20px auto;
+            background-color: rgba(20, 20, 20, 0.95); /* 深灰/黑背景，略帶透明 */
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 0 30px 5px #FF6600; /* 橘色外發光 */
+        }
+
+        h1 {
+            color: #FFA500; /* 亮橘色標題 */
+            margin-bottom: 20px;
+            font-size: 2.8em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        /* 狀態列 (輪數、時間) */
+        #status-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #FFD700; /* 金色，增加節日感 */
+            margin-bottom: 20px;
+            border-bottom: 3px solid #FF6600;
+        }
+
+        /* 按鈕樣式 */
+        button {
+            background-color: #FF6600; /* 橘色按鈕 */
+            color: #000;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #FFA500;
+            transform: scale(1.05);
+        }
+
+        /* 卡牌網格佈局 */
+        #card-grid {
+            display: grid;
+            /* 假設每行 4 張 */
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 15px;
+            padding: 10px;
+            margin-top: 20px;
+        }
+
+        /* 單張卡牌樣式 */
+        .card {
+            background-color: #333; /* 卡牌背面深色 */
+            color: #FFD700; /* 初始文字顏色 */
+            border: 3px solid #FF6600; /* 橘色邊框 */
+            padding: 15px;
+            min-height: 80px; /* 確保卡牌大小一致 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none; /* 防止選取文字 */
+            transition: transform 0.3s, background-color 0.3s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 翻開的卡牌 */
+        .card.flipped {
+            background-color: #FFF; /* 翻開後背景變白 */
+            color: #000; /* 翻開後文字變黑 */
+            border-color: #4CAF50; /* 配對中的卡牌邊框變綠 */
+        }
+
+        /* 已配對成功的卡牌 */
+        .card.matched {
+            background-color: #4CAF50; /* 綠色表示成功 */
+            color: white;
+            border-color: #2E8B57;
+            /* 讓已配對的卡牌淡出 */
+            opacity: 0.6;
+            cursor: default; /* 不能再點擊 */
+            pointer-events: none;
+        }
+
+        /* 輔助類別 */
+        .hidden {
+            display: none !important;
+        }
+
+        #message-area {
+            font-size: 1.2em;
+            color: #FFD700;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <h1>🎃 Halloween Vocabulary Match-Up 👻</h1>
+        
+        <div id="status-bar">
+            <span id="round-counter">輪數: 1 / 3</span>
+            <span id="timer">時間: 30s</span>
+        </div>
+        
+        <div id="message-area">
+            <p>點擊 "開始遊戲" 即可開始第一輪：萬聖節人物配對！</p>
+            <button id="start-button">開始遊戲</button>
+        </div>
+
+        <div id="card-grid" class="hidden">
+            </div>
+
+        <button id="next-round-button" class="hidden">下一輪 &gt;&gt;</button>
+
+    </div>
+
+    <script>
+        // =====================================
+        // 萬聖節英語配對遊戲 - 核心邏輯
+        // =====================================
+
+        // 1. 遊戲資料定義
+        const ALL_CARDS = [
+            // 第一輪：萬聖節人物 (Characters) - 6 對
+            { theme: "character", en: "Vampire 🧛", zh: "吸血鬼" },
+            { theme: "character", en: "Witch 🧙", zh: "女巫" },
+            { theme: "character", en: "Ghost 👻", zh: "幽靈" },
+            { theme: "character", en: "Zombie 🧟", zh: "殭屍" },
+            { theme: "character", en: "Mummy 🤕", zh: "木乃伊" },
+            { theme: "character", en: "Skeleton 💀", zh: "骷髏" },
+            
+            // 第二輪：萬聖節點心 (Treats) - 6 對
+            { theme: "treat", en: "Pumpkin Pie 🥧", zh: "南瓜派" },
+            { theme: "treat", en: "Candy Corn 🍬", zh: "三色糖" },
+            { theme: "treat", en: "Caramel Apple 🍎", zh: "焦糖蘋果" },
+            { theme: "treat", en: "Cupcake 🧁", zh: "杯子蛋糕" },
+            { theme: "treat", en: "Donut 🍩", zh: "甜甜圈" },
+            { theme: "treat", en: "Chocolate 🍫", zh: "巧克力" }
+        ];
+
+        const ROUND_SETTINGS = [
+            { name: "第一輪：萬聖節人物 (Characters)", filter: 'character' },
+            { name: "第二輪：萬聖節點心 (Treats)", filter: 'treat' },
+            { name: "第三輪：綜合隨機 (Mixed Random)", filter: 'mixed' }
+        ];
+
+        // 2. 遊戲狀態變數
+        let currentRound = 0; // 當前輪數 (0, 1, 2)
+        let matchedPairs = 0; // 當前輪已配對數量
+        let timeRemaining = 30; // ***修改點 1: 每輪時間設定為 30 秒***
+        let timer; // 計時器 ID
+        let flippedCards = []; // 已翻開的卡牌 (最多兩張)
+        let isBoardLocked = false; // 是否鎖定版面 (檢查配對時鎖定)
+
+        // 3. 獲取 DOM 元素
+        const cardGrid = document.getElementById('card-grid');
+        const roundCounter = document.getElementById('round-counter');
+        const timerDisplay = document.getElementById('timer');
+        const startButton = document.getElementById('start-button');
+        const nextRoundButton = document.getElementById('next-round-button');
+        const messageArea = document.getElementById('message-area');
+
+        // 4. 事件監聽器
+        startButton.addEventListener('click', startGame);
+        nextRoundButton.addEventListener('click', nextRound);
+
+        // =====================================
+        // 5. 核心函式
+        // =====================================
+
+        /**
+         * Fisher-Yates 洗牌演算法
+         */
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex !== 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [
+                    array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        /**
+         * 啟動遊戲 (從第 0 輪開始)
+         */
+        function startGame() {
+            startButton.classList.add('hidden');
+            messageArea.classList.add('hidden');
+            cardGrid.classList.remove('hidden');
+            currentRound = 0;
+            setupRound(currentRound);
+        }
+
+        /**
+         * 進入下一輪或結束遊戲
+         */
+        function nextRound() {
+            currentRound++;
+            nextRoundButton.classList.add('hidden');
+            if (currentRound < ROUND_SETTINGS.length) {
+                setupRound(currentRound);
+            } else {
+                // 遊戲結束
+                messageArea.innerHTML = '<h2>🎉 恭喜！您完成了所有配對！</h2><p>遊戲結束。重新整理頁面可再次遊玩。</p>';
+                messageArea.classList.remove('hidden');
+                cardGrid.classList.add('hidden');
+                roundCounter.textContent = '遊戲結束';
+                timerDisplay.textContent = '時間: 0s';
+            }
+        }
+
+        /**
+         * 根據輪數設定卡牌
+         */
+        function setupRound(roundIndex) {
+            // 重置狀態
+            clearInterval(timer);
+            matchedPairs = 0;
+            flippedCards = [];
+            isBoardLocked = false;
+            timeRemaining = 30; // ***修改點 2: 每一輪重設為 30 秒***
+
+            // 1. 準備本輪卡牌數據
+            let roundCardsData;
+            const currentSetting = ROUND_SETTINGS[roundIndex];
+
+            if (currentSetting.filter === 'mixed') {
+                // 第三輪：綜合隨機，取前兩輪所有卡牌
+                // 從全部 12 對中隨機選 6 對
+                roundCardsData = shuffle(ALL_CARDS.slice()).slice(0, 6); 
+            } else {
+                // 第一、二輪：按主題過濾
+                roundCardsData = ALL_CARDS.filter(card => card.theme === currentSetting.filter);
+            }
+            
+            // 2. 生成所有卡牌元素 (英文 + 中文)
+            let cardElementsData = [];
+            roundCardsData.forEach((item, index) => {
+                // 英文卡牌
+                cardElementsData.push({ id: index, content: item.en, type: 'en', match_key: item.zh });
+                // 中文卡牌
+                cardElementsData.push({ id: index, content: item.zh, type: 'zh', match_key: item.en });
+            });
+
+            // 3. 洗牌並渲染到網格
+            const finalCards = shuffle(cardElementsData);
+            renderCards(finalCards);
+
+            // 4. 更新 UI 狀態
+            roundCounter.textContent = `輪數: ${roundIndex + 1} / ${ROUND_SETTINGS.length} (${currentSetting.name})`;
+            timerDisplay.textContent = `時間: ${timeRemaining}s`;
+
+            // 5. 啟動計時器
+            startTimer();
+        }
+
+        /**
+         * 將卡牌數據渲染到 HTML
+         */
+        function renderCards(cards) {
+            cardGrid.innerHTML = '';
+            // 動態調整網格佈局 (如果卡牌數量不是 12 張)
+            const cols = cards.length > 8 ? 4 : 3;
+            cardGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+            cards.forEach(cardData => {
+                const cardEl = document.createElement('div');
+                cardEl.classList.add('card');
+                // 使用 data-* 屬性儲存配對的依據
+                cardEl.dataset.matchKey = cardData.match_key; 
+                cardEl.dataset.type = cardData.type; 
+
+                // 初始只顯示問號 (卡牌背面)
+                cardEl.textContent = '❓'; 
+                
+                cardEl.addEventListener('click', () => handleCardClick(cardEl, cardData.content));
+                cardGrid.appendChild(cardEl);
+            });
+        }
+
+        /**
+         * 處理卡牌點擊事件
+         */
+        function handleCardClick(cardElement, content) {
+            // 1. 檢查狀態
+            if (isBoardLocked || cardElement.classList.contains('flipped') || cardElement.classList.contains('matched')) {
+                return; 
+            }
+
+            // 2. 翻開卡牌
+            cardElement.classList.add('flipped');
+            cardElement.textContent = content;
+            flippedCards.push(cardElement);
+
+            // 3. 檢查是否翻開了兩張卡牌
+            if (flippedCards.length === 2) {
+                isBoardLocked = true; // 鎖定版面
+                const [card1, card2] = flippedCards;
+
+                // 檢查配對是否成功: card1 的 key 等於 card2 的內容 且 card2 的 key 等於 card1 的內容
+                if (card1.dataset.matchKey === card2.textContent && card2.dataset.matchKey === card1.textContent) {
+                    // **配對成功**
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    matchedPairs++;
+                    isBoardLocked = false; 
+                    flippedCards = []; 
+
+                    // 檢查本輪是否完成
+                    if (matchedPairs * 2 === cardGrid.children.length) {
+                        // 本輪完成
+                        clearInterval(timer);
+                        nextRoundButton.textContent = currentRound < ROUND_SETTINGS.length - 1 ? "下一輪 (Next Round) >>" : "結束遊戲 (Finish Game)";
+                        nextRoundButton.classList.remove('hidden');
+                        messageArea.innerHTML = `<h2>🥳 完美！完成輪數 ${currentRound + 1}！</h2>`;
+                        messageArea.classList.remove('hidden');
+                    }
+
+                } else {
+                    // **配對失敗**
+                    setTimeout(() => {
+                        // 1 秒後蓋上卡牌
+                        card1.classList.remove('flipped');
+                        card2.classList.remove('flipped');
+                        card1.textContent = '❓';
+                        card2.textContent = '❓';
+                        flippedCards = []; 
+                        isBoardLocked = false; 
+                    }, 1000);
+                }
+            }
+        }
+
+        /**
+         * 倒數計時器
+         */
+        function startTimer() {
+            timer = setInterval(() => {
+                timeRemaining--;
+                timerDisplay.textContent = `時間: ${timeRemaining}s`;
+
+                if (timeRemaining <= 0) {
+                    clearInterval(timer);
+                    // 時間到，遊戲失敗
+                    isBoardLocked = true;
+                    // 將「下一輪」按鈕變成「重新開始」按鈕，並加入重新載入頁面的功能
+                    nextRoundButton.textContent = "重新開始 (Restart)";
+                    nextRoundButton.classList.remove('hidden');
+                    // 移除舊的 event listener 以免重複執行
+                    nextRoundButton.removeEventListener('click', nextRound);
+                    nextRoundButton.addEventListener('click', () => { location.reload(); }); 
+                    
+                    messageArea.innerHTML = '<h2>時間到！挑戰失敗 😭</h2><p>點擊重新開始。</p>';
+                    messageArea.classList.remove('hidden');
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
